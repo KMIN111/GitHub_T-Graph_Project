@@ -49,32 +49,69 @@ export default function Graph3D({ data, onNodeClick, highlightedNodes }: Graph3D
   const graphRef = useRef<ReturnType<typeof ForceGraph3D> | null>(null);
   const [hoveredNode, setHoveredNode] = useState<TGraphNode | null>(null);
 
-  // 그래프 데이터 변환
-  const prepareGraphData = useCallback(() => {
-    if (!data.nodes.length) return { nodes: [], links: [] };
+// 그래프 데이터 변환
+const prepareGraphData = useCallback(() => {
+  if (!data.nodes.length) return { nodes: [], links: [] };
 
-    const baseTime = data.time_range?.start || data.nodes[0]?.created_at;
+  const baseTime = data.time_range?.start || data.nodes[0]?.created_at;
+  const maxTime = data.time_range?.end || data.nodes[data.nodes.length - 1]?.created_at;
+  
+  console.log('📅 시간 범위:', baseTime, '~', maxTime);
 
-    // 노드에 Z 좌표 추가
-    const nodes = data.nodes.map(node => ({
+  // Z축 정규화 함수 (시간 -> Z 좌표)
+  const normalizeZ = (isoTime: string): number => {
+    const time = new Date(isoTime).getTime();
+    const base = new Date(baseTime).getTime();
+    const max = new Date(maxTime).getTime();
+    
+    const range = max - base;
+    if (range === 0) return 0;
+    
+    const position = time - base;
+    
+    // 0~150 범위로 정규화 (위로 갈수록 최근)
+    const normalized = (position / range) * 150;
+    
+    console.log(`📍 ${isoTime.substring(0, 10)} -> Z: ${normalized.toFixed(1)}`);
+    return normalized;
+  };
+
+  // 노드에 Z 좌표 추가 (중요: fz로 고정!)
+  const nodes = data.nodes.map(node => {
+    let z: number;
+    
+    if (node.type === 'contributor') {
+      // 기여자는 Z=0 (바닥)
+      z = 0;
+    } else {
+      // 다른 노드는 시간에 따라 배치
+      z = normalizeZ(node.created_at);
+    }
+    
+    return {
       ...node,
-      // 기여자는 바닥에 고정
-      fz: node.type === 'contributor' ? 0 : undefined,
-      z: node.type === 'contributor' ? 0 : timeToZ(node.created_at, baseTime),
+      z: z,
+      fz: z,  // ⭐ 핵심: fz로 Z축 고정!
       color: getNodeColor(node.type as NodeType),
       size: node.size || 8,
-    }));
+    };
+  });
 
-    // 엣지를 링크로 변환
-    const links = data.edges.map(edge => ({
-      source: typeof edge.source === 'string' ? edge.source : edge.source.id,
-      target: typeof edge.target === 'string' ? edge.target : edge.target.id,
-      type: edge.type,
-      color: '#666666',
-    }));
+  console.log('📊 노드 Z 좌표 샘플:');
+  nodes.slice(0, 10).forEach(n => {
+    console.log(`  ${n.label}: Z=${n.z?.toFixed(1)}`);
+  });
 
-    return { nodes, links };
-  }, [data]);
+  // 엣지를 링크로 변환
+  const links = data.edges.map(edge => ({
+    source: typeof edge.source === 'string' ? edge.source : edge.source.id,
+    target: typeof edge.target === 'string' ? edge.target : edge.target.id,
+    type: edge.type,
+    color: '#666666',
+  }));
+
+  return { nodes, links };
+}, [data]);
 
   // 그래프 초기화
   useEffect(() => {
@@ -89,6 +126,8 @@ export default function Graph3D({ data, onNodeClick, highlightedNodes }: Graph3D
       // 기본 설정
       .backgroundColor('#1a1a2e')
       .showNavInfo(false)
+        // ⭐ 노드 드래그 비활성화
+      .enableNodeDrag(false)  // 이 한 줄 추가!
       
       // 노드 설정
       .nodeLabel((node: TGraphNode) => `

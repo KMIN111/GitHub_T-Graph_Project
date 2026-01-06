@@ -24,36 +24,43 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   // 데이터 로드
-  const loadData = useCallback(async () => {
-     try {
+const loadData = useCallback(async () => {
+  try {
     setIsLoading(true);
     
-    // Parquet 데이터 사용 ✅
+    console.log('🔍 데이터 로딩 시작...');
+    
+    // Parquet 데이터 사용
     const data = await fetchParquetGraphData();
+    console.log('✅ 데이터 로드 완료:', data);
     
-    // stats는 data 안에 포함되어 있음
     setGraphData(data);
-    setStats(data.stats || null);
     
-    // contributors는 Parquet 데이터에 포함되어 있으므로 별도 호출 불필요
-    // 또는 data.nodes에서 contributor 타입만 추출
-    const contribs = data.nodes
+    // stats 타입 체크
+    if (data.stats) {
+      setStats(data.stats as GraphStats);
+    }
+    
+    // contributors 추출 (타입 명시)
+    const contribs: Contributor[] = data.nodes
       .filter(n => n.type === 'contributor')
       .map(n => ({
         id: n.id,
         name: n.label,
-        username: n.metadata?.username || ''
+        username: (n.metadata?.username as string) || ''
       }));
+    
+    console.log('👥 Contributors:', contribs);
     setContributors(contribs);
     
     setError(null);
-    } catch (err) {
-      console.error('Failed to load data:', err);
-      setError('데이터 로드 실패. 서버가 실행 중인지 확인하세요.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  } catch (err) {
+    console.error('❌ Failed to load data:', err);
+    setError('데이터 로드 실패. 서버가 실행 중인지 확인하세요.');
+  } finally {
+    setIsLoading(false);
+  }
+}, []);
 
   // 초기 로드
   useEffect(() => {
@@ -66,7 +73,7 @@ export default function App() {
 
     const connect = () => {
       eventSource = connectSSE(
-        (message: SSEMessage) => {
+        (message: any) => {
           if (message.type === 'connected') {
             setIsConnected(true);
           } else if (message.type === 'heartbeat') {
