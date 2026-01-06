@@ -142,4 +142,12 @@ export async function fetchWebhookInfo(): Promise<unknown> {
   return response.data;
 }
 
+/**
+ * Parquet 기반 T-Graph 데이터 조회
+ */
+export async function fetchParquetGraphData(): Promise<TGraphData> {
+  const response = await api.get('/parquet/sample-data');
+  return response.data.data;  // 주의: response.data.data (중첩 구조)
+}
+
 export default api;

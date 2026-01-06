@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.routers import graph, webhook, simulation
+from app.routers import parquet_loader
 from app.services.graph_service import GraphService
 
 # 전역 그래프 서비스 인스턴스
@@ -64,7 +65,7 @@ app.add_middleware(
 app.include_router(graph.router, prefix="/graph", tags=["Graph"])
 app.include_router(webhook.router, prefix="/webhook", tags=["Webhook"])
 app.include_router(simulation.router, prefix="/simulation", tags=["Simulation"])
-
+app.include_router(parquet_loader.router, prefix="/parquet", tags=["Parquet"])
 
 @app.get("/", tags=["Health"])
 async def root():

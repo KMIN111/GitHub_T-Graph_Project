@@ -7,6 +7,7 @@ import Graph3D from './components/Graph3D';
 import ControlPanel from './components/ControlPanel';
 import { 
   fetchGraphData, 
+  fetchParquetGraphData,
   fetchGraphStats, 
   fetchContributors,
   connectSSE 
@@ -24,17 +25,28 @@ export default function App() {
 
   // 데이터 로드
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const [data, statsData, contribData] = await Promise.all([
-        fetchGraphData(),
-        fetchGraphStats(),
-        fetchContributors()
-      ]);
-      setGraphData(data);
-      setStats(statsData);
-      setContributors(contribData.contributors);
-      setError(null);
+     try {
+    setIsLoading(true);
+    
+    // Parquet 데이터 사용 ✅
+    const data = await fetchParquetGraphData();
+    
+    // stats는 data 안에 포함되어 있음
+    setGraphData(data);
+    setStats(data.stats || null);
+    
+    // contributors는 Parquet 데이터에 포함되어 있으므로 별도 호출 불필요
+    // 또는 data.nodes에서 contributor 타입만 추출
+    const contribs = data.nodes
+      .filter(n => n.type === 'contributor')
+      .map(n => ({
+        id: n.id,
+        name: n.label,
+        username: n.metadata?.username || ''
+      }));
+    setContributors(contribs);
+    
+    setError(null);
     } catch (err) {
       console.error('Failed to load data:', err);
       setError('데이터 로드 실패. 서버가 실행 중인지 확인하세요.');
